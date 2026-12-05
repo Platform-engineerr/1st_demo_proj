@@ -1,0 +1,16 @@
+name: Deploy UAT
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: uat
+
+    steps:
+      - name: Deploy application
+        run: |
+          echo "Deploying to UAT"
