@@ -1,0 +1,47 @@
+name: Cancel Stale UAT Approvals
+
+on:
+  schedule:
+    - cron: '0 * * * *' # Every hour
+
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Cancel UAT approvals older than 24 hours
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+        run: |
+          THRESHOLD_HOURS=24
+          NOW=$(date -u +%s)
+
+          gh run list \
+            --status waiting \
+            --json databaseId,workflowName,createdAt \
+            --limit 200 > runs.json
+
+          cat runs.json | jq -c '.[]' | while read run
+          do
+            RUN_ID=$(echo "$run" | jq -r '.databaseId')
+            WORKFLOW=$(echo "$run" | jq -r '.workflowName')
+            CREATED=$(echo "$run" | jq -r '.createdAt')
+
+            CREATED_EPOCH=$(date -d "$CREATED" +%s)
+            AGE=$(( (NOW - CREATED_EPOCH) / 3600 ))
+
+            # Only target the UAT deployment workflow
+            if [[ "$WORKFLOW" == "Deploy UAT" && "$AGE" -ge "$THRESHOLD_HOURS" ]]
+            then
+              echo "Cancelling stale UAT deployment run $RUN_ID ($AGE hours old)"
+
+              gh run cancel "$RUN_ID"
+            fi
+
+          done
